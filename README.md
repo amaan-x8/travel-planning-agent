@@ -1,181 +1,103 @@
-# ✈️ Travel Planning Agent
+# Travel Planning Agent
 
-![Python](https://img.shields.io/badge/python-3.10+-blue)
-![Streamlit](https://img.shields.io/badge/built%20with-Streamlit-ff4b4b)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Status](https://img.shields.io/badge/status-demo--ready-brightgreen)
+**Turns a one-line trip request into a flight, hotel and day-by-day plan that fits the budget.**
 
-A multi-agent AI workflow that turns a high-level travel request into a budget-aware flight and hotel plan — using orchestration, parallel sub-agents, constraint-based optimization, and an automatic retry loop.
+A Python prototype of a multi-step agent workflow. If the first plan costs too much, it tightens the limits and searches again.
 
-**[🚀 Live Demo](#)** · **[Architecture](#system-architecture)** · **[Run Locally](#run-locally)**
-
-> Replace the `[🚀 Live Demo](#)` link above with your Streamlit URL after deploying.
+> Prototype. Hotel and flight data is sample data, and request parsing is rule-based.
 
 ---
 
-## Problem
+## What it does
 
-Travel planning is a multi-step decision workflow. Users don't just want flights or hotels in isolation — they want a plan that balances budget, timing, quality, and preferences.
+Type a request like this:
 
-Most tools force users to manage these tradeoffs manually across disconnected search flows. This project explores how an agentic system can break travel planning into specialized tasks, enforce budget constraints automatically, and return a structured recommendation.
+> Plan a 10-day trip to Japan in April under $3,000 for 2 people, focused on food and culture.
 
----
-
-## What It Does
-
-Given a request like:
-
-> "Plan a 10-day trip to Japan in April under $3,000 for 2 people, focused on food and culture."
-
-The system:
-- Parses user intent and extracts structured constraints (destination, budget, duration, travelers, interests)
-- Dispatches Hotel Search and Flight Search agents in parallel
-- Combines results and scores combinations against the total budget
-- **If the total cost exceeds the budget**, triggers a retry loop with tighter constraints (lower price ceilings, alternate dates, budget carriers)
-- Returns a ranked travel plan with a day-by-day itinerary
-
----
-
-## System Architecture
-
-![Architecture](assets/travel-planning-agent.png)
-
-```
-User Goal
-  └─► Trip Planner Agent        (parse intent, extract constraints)
-        ├─► Hotel Search Agent  (find accommodation within ceiling)  ─┐ parallel
-        └─► Flight Search Agent (find routes within ceiling)         ─┘
-              └─► Budget Optimizer
-                    └─► Budget Gate ──── within budget? ──► Final Plan
-                              │
-                              └── over budget?
-                                    └─► Tighten constraints → retry (max 3×)
-                                          • Lower hotel nightly cap
-                                          • Expand flight date window ±3 days
-                                          • Allow budget carriers
-                                          • Reduce trip length if needed
-```
-
-### Components
-
-| Agent | Role |
-|---|---|
-| **Trip Planner Agent** | Parses request, extracts constraints (budget, dates, party size, interests) |
-| **Hotel Search Agent** | Queries accommodation options; re-runs with tighter ceiling on retry |
-| **Flight Search Agent** | Searches routes and date windows; unlocks budget carriers on retry |
-| **Budget Optimizer** | Scores hotel × flight combinations; enforces budget gate; triggers retry |
-| **Orchestrator** | Coordinates the pipeline; manages retry state and constraint tightening |
-
----
-
-## Retry Loop
-
-The budget gate is the core differentiator of this architecture. When the optimizer detects that the best available combination exceeds the user's budget:
-
-1. **Cycle 1** — Tighten hotel ceiling to 30% of budget, flight ceiling to 40%
-2. **Cycle 2** — Tighten further; unlock budget airline carriers; expand date window ±3 days
-3. **Cycle 3** — Reduce trip length; final fallback to lowest-cost options
-
-If budget is still unmet after 3 cycles, the system surfaces the best-effort plan with a cost warning rather than returning an error.
-
----
-
-## Sample Output
-
-See [`examples/sample_output.md`](examples/sample_output.md) for a full example.
-
-**Input:** "Plan a 10-day trip to Japan in April under $3,000 for 2 people, focused on food and culture."
+It returns:
 
 | | |
 |---|---|
-| ✈️ Korean Air JFK→NRT (1 stop) | $1,060 total |
-| 🏨 APA Hotel Asakusa (3★, 4.1/5) | $1,500 total |
-| 💰 Total | **$2,560 of $3,000** |
-| 🔁 Retries needed | 1 cycle |
+| Flight | Korean Air, JFK to NRT, 1 stop: **$1,060** |
+| Hotel | APA Hotel Asakusa, 3 stars, rated 4.1: **$1,500** |
+| Total | **$2,560 of $3,000** |
+| Itinerary | 10 days, built around food and culture |
 
 ---
 
-## Stack
-
-| Layer | Technology |
-|---|---|
-| Agent orchestration | Python (LangGraph-ready architecture) |
-| LLM integration | OpenAI GPT-4o (stubbed for demo) |
-| Hotel search | Booking.com API (mocked for demo) |
-| Flight search | Amadeus API (mocked for demo) |
-| UI / demo | Streamlit |
-| Constraint logic | Custom scoring + retry loop |
-
----
-
-## Repo Structure
+## How it works
 
 ```
-travel-planning-agent/
-├── app.py                    # Streamlit entry point
-├── orchestrator.py           # Pipeline coordinator + retry state
-├── agents/
-│   ├── trip_planner.py       # Intent parsing + constraint extraction
-│   ├── hotel_search.py       # Hotel search + ranking
-│   ├── flight_search.py      # Flight search + scoring
-│   └── budget_optimizer.py   # Constraint satisfaction + retry loop
-├── prompts/                  # Agent system prompts (for LLM integration)
-├── examples/
-│   └── sample_output.md      # Sample request and response
-├── assets/
-│   └── travel-planning-agent.png  # Architecture diagram
-├── requirements.txt
-├── .env.example
-└── .gitignore
+Trip request
+     │
+     ▼
+Trip Planner        destination, days, budget, travelers, interests
+     │
+     ▼
+Hotel Search  ┐
+Flight Search ┘     options under the current price limits
+     │
+     ▼
+Budget Optimizer    scores each hotel and flight pair
+     │
+     ├── within budget ──► final plan
+     │
+     └── over budget ────► tighten limits and search again (up to 3 passes)
 ```
 
----
-
-## Known Limitations & Tradeoffs
-
-| Limitation | Reason / Notes |
-|---|---|
-| Hotel and flight data is mocked | Real API integration (Amadeus, Booking.com) requires paid keys; the architecture is API-ready |
-| No LLM calls in demo mode | Intent parsing uses regex; swap `trip_planner.py` for an LLM call to handle ambiguous inputs |
-| No memory between sessions | User preferences don't persist; a next step is adding a preference memory layer |
-| Retry loop is constraint-based, not learned | A future version could learn which constraint-tightening strategies work best per destination |
-| Single itinerary output | The optimizer returns the top-scoring combination; a future version would show 2–3 alternatives side by side |
+| Step | What it does | File |
+|---|---|---|
+| Trip Planner | Pulls the trip details out of plain text | `agents/trip_planner.py` |
+| Hotel Search | Finds hotels under the nightly limit | `agents/hotel_search.py` |
+| Flight Search | Finds flights under the per-person limit | `agents/flight_search.py` |
+| Budget Optimizer | Scores pairs on cost and hotel rating, and runs the retry loop | `agents/budget_optimizer.py` |
+| Orchestrator | Runs the steps in order and builds the final plan | `orchestrator.py` |
 
 ---
 
-## Why This Project Matters
+## The retry loop
 
-This explores a broader AI product pattern: turning an ambiguous user goal into a structured workflow handled by multiple specialized agents, with graceful degradation when constraints can't be satisfied.
+Each pass sets a lower limit for hotels and flights. The last pass also allows budget airlines.
 
-The same architecture applies to other domains: healthcare navigation, insurance claims, financial planning, enterprise procurement, and legal document review.
+| Pass | Hotel limit | Flight limit | Budget airlines |
+|---|---|---|---|
+| 1 | 40% of budget | 50% of budget | No |
+| 2 | 30% of budget | 40% of budget | No |
+| 3 | 22% of budget | 33% of budget | Yes |
+
+If an earlier pass found a plan that was over budget, the app shows it and says so. If nothing fits, it asks for a higher budget or different dates.
 
 ---
 
-## Run Locally
+## Product decisions
+
+- **The budget is a hard limit.** The app checks it in code, so a plan can't be marked as within budget when it isn't.
+- **The search explains itself.** The app shows the limits used in each pass and how many options it found.
+- **Each step is separate.** Any one of them can be replaced, such as sample data with a live API, without rewriting the rest.
+
+---
+
+## Run it
 
 ```bash
 git clone https://github.com/amaan-x8/travel-planning-agent
 cd travel-planning-agent
 python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env                              # add real API keys when ready
 streamlit run app.py
 ```
 
----
-
-## Next Steps
-
-- [ ] Replace mocked data with live Amadeus + Booking.com API calls
-- [ ] Add LLM-based intent parsing (GPT-4o structured output)
-- [ ] Add activity planning sub-agent
-- [ ] Add conversational revision loop ("make it cheaper", "I prefer direct flights")
-- [ ] Build evaluation framework for itinerary quality
-- [ ] Add user preference memory across sessions
-- [ ] Add multi-city / multi-leg trip support
+No API keys needed.
 
 ---
 
-## Author
+## Next
 
-Built by [Amaan](https://github.com/amaan-x8) as a PM portfolio project exploring multi-agent AI system design.
+- Use an LLM to understand less structured requests
+- Connect live flight and hotel data
+- Let people revise a plan ("make it cheaper", "direct flights only")
+- Add tests that score plan quality
+
+---
+
+Built with Python and Streamlit.
