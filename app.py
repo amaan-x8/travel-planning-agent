@@ -39,7 +39,7 @@ st.divider()
 EXAMPLES = [
     "Plan a 10-day trip to Japan in April under $3,000 for 2 people, focused on food and culture.",
     "I want a 7-day trip to Italy for 1 person, budget $2,000, interested in history and art.",
-    "Plan a 5-day Thailand trip for 2 people under $1,500, beach and food focus.",
+    "Plan a 5-day Thailand trip for 2 people under $2,600, beach and food focus.",
 ]
 
 st.markdown("**Try an example or type your own:**")
